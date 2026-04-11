@@ -183,6 +183,63 @@ export default function Player({ currentSong, songs, onSongChange }) {
     navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused'
   }, [isPlaying])
 
+  // ── iOS Background Audio Fix ─────────────────────────────────────────────
+  // iOS suspends web apps when backgrounded, pausing the YouTube player.
+  // We keep a silent audio element playing to maintain the audio session.
+  const audioRef = useRef(null)
+  const wasPlayingBeforeHidden = useRef(false)
+
+  useEffect(() => {
+    // Create silent audio element for iOS background audio
+    const audio = document.createElement('audio')
+    audio.loop = true
+    // Silent 1-second MP3 (data URI) - keeps audio session alive
+    audio.src = 'data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq'
+    audioRef.current = audio
+    document.body.appendChild(audio)
+
+    return () => {
+      audio.pause()
+      audio.remove()
+    }
+  }, [])
+
+  // Handle visibility changes for iOS background audio
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        // App is being backgrounded
+        wasPlayingBeforeHidden.current = isPlaying
+        if (isPlaying && audioRef.current) {
+          // Start silent audio to keep session alive
+          audioRef.current.play().catch(() => {})
+        }
+      } else {
+        // App is coming back to foreground
+        if (audioRef.current) {
+          audioRef.current.pause()
+        }
+        // Resume YouTube player if it was playing
+        if (wasPlayingBeforeHidden.current && playerRef.current) {
+          playerRef.current.playVideo()
+        }
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }, [isPlaying])
+
+  // Sync silent audio with YouTube player state
+  useEffect(() => {
+    if (!audioRef.current) return
+    if (isPlaying) {
+      audioRef.current.play().catch(() => {})
+    } else {
+      audioRef.current.pause()
+    }
+  }, [isPlaying])
+
   const handleVolume = (e) => {
     const val = Number(e.target.value)
     setVolume(val)
