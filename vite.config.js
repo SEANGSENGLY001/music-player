@@ -34,9 +34,9 @@ export default defineConfig(({ mode }) => ({
         // iOS PWA audio background support
         appleWebAppCapable: true,
         appleWebAppStatusBarStyle: 'black-translucent',
+        // SVG for modern browsers, PNG icons needed for iOS (generate at https://realfavicongenerator.net/)
         icons: [
-          { src: '/music-note.svg', sizes: 'any', type: 'image/svg+xml' },
-          { src: '/music-note.svg', sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: '/music-note.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
       },
     }),
