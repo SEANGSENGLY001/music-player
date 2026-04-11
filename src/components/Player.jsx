@@ -136,6 +136,53 @@ export default function Player({ currentSong, songs, onSongChange }) {
       : playerRef.current.playVideo()
   }
 
+  // ── Media Session API (for iOS lock screen / Bluetooth controls) ──────────
+  useEffect(() => {
+    if (!('mediaSession' in navigator) || !currentSong) return
+
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: currentSong.title || 'Unknown Title',
+      artist: currentSong.author_name || 'Unknown Artist',
+      album: 'Your Collection',
+      artwork: currentSong.thumbnail
+        ? [{ src: currentSong.thumbnail, sizes: '96x96', type: 'image/jpeg' }]
+        : [],
+    })
+
+    const actionHandlers = {
+      play:       () => playerRef.current?.playVideo(),
+      pause:      () => playerRef.current?.pauseVideo(),
+      stop:       () => playerRef.current?.pauseVideo(),
+      previoustrack: handlePrev,
+      nexttrack:  handleNext,
+      seekbackward: () => {
+        const ct = playerRef.current?.getCurrentTime?.() ?? 0
+        playerRef.current?.seekTo(Math.max(0, ct - 10), true)
+      },
+      seekforward: () => {
+        const ct = playerRef.current?.getCurrentTime?.() ?? 0
+        const dur = playerRef.current?.getDuration?.() ?? 0
+        playerRef.current?.seekTo(Math.min(dur, ct + 10), true)
+      },
+    }
+
+    for (const [action, handler] of Object.entries(actionHandlers)) {
+      try { navigator.mediaSession.setActionHandler(action, handler) } catch {}
+    }
+
+    return () => {
+      for (const action of Object.keys(actionHandlers)) {
+        try { navigator.mediaSession.setActionHandler(action, null) } catch {}
+      }
+    }
+  }, [currentSong, handlePrev, handleNext])
+
+  // Update playback state for Media Session
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return
+    navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused'
+  }, [isPlaying])
+
   const handleVolume = (e) => {
     const val = Number(e.target.value)
     setVolume(val)
