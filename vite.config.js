@@ -29,8 +29,14 @@ export default defineConfig(({ mode }) => ({
         theme_color: '#0c0c0c',
         background_color: '#0c0c0c',
         display: 'standalone',
+        orientation: 'any',
+        launch_handler: { client_mode: 'navigate-existing' },
+        // iOS PWA audio background support
+        appleWebAppCapable: true,
+        appleWebAppStatusBarStyle: 'black-translucent',
         icons: [
           { src: '/music-note.svg', sizes: 'any', type: 'image/svg+xml' },
+          { src: '/music-note.svg', sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
         ],
       },
     }),
